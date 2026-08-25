@@ -1,18 +1,28 @@
 {
   "name": "@tokens/dsh-feishu-connect",
-  "version": "0.1.4",
+  "version": "0.2.1",
   "description": "Feishu (Lark) connector bundle: one-click app creation, personal OAuth, and document/message tools.",
   "private": true,
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -b tsconfig.json",
-    "test": "tsx --test tests/*.test.ts"
+    "clean": "node scripts/clean.mjs",
+    "build:node": "node scripts/build-node.mjs",
+    "build": "npm run clean && npm run build:node",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "test:package": "node scripts/test-package.mjs",
+    "prepack": "npm run build && npm run test:package"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./cordis.patch.yml": "./cordis.patch.yml"
+    ".": "./dist/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
   },
+  "files": [
+    "dist",
+    "cordis.patch.yml"
+  ],
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -23,8 +33,19 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
-    "@deepseek-ai/dsh-commands": "^0.1.0-rc.6",
-    "@deepseek-ai/dsh-credentials": "^0.1.0-rc.6",
-    "@deepseek-ai/dsh-tools": "^0.1.0-rc.6"
+    "@deepseek-ai/dsh-client-connection": "^0.1.0-rc.8",
+    "@deepseek-ai/dsh-commands": "^0.1.0-rc.8",
+    "@deepseek-ai/dsh-credentials": "^0.1.0-rc.8",
+    "@deepseek-ai/dsh-tools": "^0.1.0-rc.8"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/dsh-client-connection": "0.1.0-rc.8",
+    "@deepseek-ai/dsh-commands": "0.1.0-rc.8",
+    "@deepseek-ai/dsh-credentials": "0.1.0-rc.8",
+    "@deepseek-ai/dsh-tools": "0.1.0-rc.8",
+    "@types/node": "^22.19.7",
+    "tsx": "^4.20.6",
+    "typescript": "6.0.3"
   }
 }

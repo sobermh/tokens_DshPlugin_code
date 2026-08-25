@@ -21,6 +21,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
+import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-commands'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -53,8 +54,8 @@ export const Config: Schema<Config> = Schema.object({
   appIdEnv: Schema.string().role('credential-ref').default('FEISHU_APP_ID'),
   appSecretEnv: Schema.string().role('credential-ref').default('FEISHU_APP_SECRET'),
   baseURL: Schema.string().default('https://open.feishu.cn'),
-  appName: Schema.string().default('TokensAgent'),
-  appDesc: Schema.string().default('DeepSeek Harness · Feishu connector'),
+  appName: Schema.string().default('Tokens 工作助手'),
+  appDesc: Schema.string().default('TokensHarness · 飞书连接'),
   profile: Schema.string().default('dsh-feishu'),
 })
 
@@ -325,6 +326,18 @@ export function apply(ctx: Context, config: Config) {
     const snapshot = statusSnapshot()
     const phase = snapshot.phase === 'idle' && configured.userAuthorized ? 'connected' as const : snapshot.phase
     return { ...snapshot, phase, ...configured }
+  }
+
+  /** Browser-only status metadata. No credential or token value crosses RPC. */
+  async function settingsStatus() {
+    const status = await fullStatus()
+    const identity = await readIdentity(config.profile)
+    return {
+      ...status,
+      appName: config.appName,
+      profile: config.profile,
+      userName: identity?.userName ?? null,
+    }
   }
 
   /** Fail domain tools early with an actionable message when not connected. */
@@ -619,5 +632,45 @@ export function apply(ctx: Context, config: Config) {
         }
       },
     })
+  })
+
+  // The browser settings surface is optional. Headless deployments keep the
+  // tools and commands above without exposing a web RPC channel.
+  ctx.inject(['connection'], (uiCtx) => {
+    uiCtx.effect(() => uiCtx.connection.rpc.handle(
+      '/tokens-feishu-connect',
+      async (endpoint: string, payload: unknown) => {
+        if (endpoint === 'feishu/status') {
+          return { ok: true as const, value: await settingsStatus() }
+        }
+        if (endpoint === 'feishu/connect') {
+          if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+            return {
+              ok: false as const,
+              error: { code: 'bad-request', message: 'invalid Feishu connect request', details: { issues: [] } },
+            }
+          }
+          const input = payload as Record<string, unknown>
+          const keys = Object.keys(input)
+          const domain = input.domain
+          const force = input.force
+          if (keys.some((key) => key !== 'domain' && key !== 'force')
+            || (domain !== 'feishu' && domain !== 'lark')
+            || typeof force !== 'boolean') {
+            return {
+              ok: false as const,
+              error: { code: 'bad-request', message: 'invalid Feishu connect request', details: { issues: [] } },
+            }
+          }
+          startConnect(domain, force)
+          return { ok: true as const, value: await settingsStatus() }
+        }
+        return {
+          ok: false as const,
+          error: { code: 'internal', message: `unknown endpoint ${endpoint}`, details: {} },
+        }
+      },
+      { authority: 'trusted-host' },
+    ), 'feishu: settings rpc channel')
   })
 }

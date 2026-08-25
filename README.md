@@ -8,17 +8,20 @@
 
 ## 安装
 
-从 GitHub 直接装进某个 dsh profile（仓库根就是插件，一行搞定）：
+正式安装使用 GitHub Release 中已经构建好的 `.tgz`，不要直接安装源码仓库。以 Windows 为例：
 
-```sh
-pnpm dsh plugin --profile <名字> add github:sobermh/tokens_DshFeishuConnect_code#main
-pnpm dsh --profile <名字> web
+```powershell
+dsh plugin add "C:\absolute\path\tokens-dsh-feishu-connect-0.2.1.tgz"
 ```
 
-或本地路径开发：
+本地开发先生成相同结构的安装包，再通过绝对路径安装：
 
-```sh
-pnpm dsh plugin --profile <名字> add /path/to/tokens_DshFeishuConnect_code
+```powershell
+cd "C:\absolute\path\tokens_DshFeishuConnect_code"
+npm install
+npm test
+npm pack
+dsh plugin add "C:\absolute\path\tokens_DshFeishuConnect_code\tokens-dsh-feishu-connect-0.2.1.tgz"
 ```
 
 验证层已加载（应出现 `# == @tokens/dsh-feishu-connect`）：
@@ -43,6 +46,8 @@ pnpm dsh --profile <名字> --dump-config
 
 之后 `feishu_create_doc` / `feishu_send_message` / `feishu_create_bitable` 等工具以你个人身份操作。
 
+安装 `@tokens/dsh-connect-ui` 后，桌面端“设置”中会出现“连接中心”，可查看应用凭据、个人授权和当前连接阶段。UI 插件只调用本插件公开的 RPC，飞书连接与工具实现仍完全由本插件负责。
+
 ## 工具与命令
 
 | 名称 | 说明 |
@@ -66,15 +71,19 @@ pnpm dsh --profile <名字> --dump-config
 - `src/larkcli.ts` — lark-cli 运行器：设备码登录、状态查询、`lark-cli api` 通用透传
 - `src/identity.ts` — 连接身份元数据缓存（非密钥；重启识别、跨工具复用 profile）
 - `src/index.ts` — 插件入口：工具与命令注册、连接状态机（幂等复用 + `force` 换账号）、连接后台物化 skill、凭据管理
+- `scripts/build-node.mjs` — 将服务端 TypeScript 编译为 `dist/index.js`
 
 ## 开发
 
 ```sh
-node_modules/.bin/tsc -b tsconfig.json   # 类型检查
-node_modules/.bin/tsx --test tests/*.test.ts # 53 条正向 + 53 条反向业务/安全回归
+npm run typecheck
+npm test
+npm run build
+npm run test:package
+npm pack
 ```
 
-注意：`exports` 指向 `src/index.ts`（TS 源码），依赖 `pnpm dsh` 的 tsx 源码启动。首次连接会联网:向 GitHub 解析 lark-cli 最新 release、下载对应平台二进制、用该 release 自带 `checksums.txt` 校验 sha256、再从同一二进制物化官方 lark-* skill。设 `MIN_VERSION` 下限防降级;离线且已有缓存二进制时复用不报错。
+`npm run build` 生成 Node.js 插件入口；`npm pack` 会通过 `prepack` 自动重复构建并检查包结构。首次连接会联网：向 GitHub 解析 lark-cli 最新 release、下载对应平台二进制、用该 release 自带 `checksums.txt` 校验 sha256、再从同一二进制物化官方 lark-* skill。设 `MIN_VERSION` 下限防降级；离线且已有缓存二进制时复用不报错。
 
 ## 许可证
 
